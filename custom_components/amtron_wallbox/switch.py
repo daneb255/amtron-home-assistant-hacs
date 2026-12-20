@@ -42,14 +42,16 @@ class AmtronChargingSwitch(AmtronEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Start charging (set CP availability to available)."""
-        # Register 124: CP Availability - write 1 to enable charging
-        success = await self.coordinator.async_write_register(124, 1)
-        if success:
-            await self.coordinator.async_request_refresh()
+        reg = self.coordinator.registers.reg_cp_availability
+        if reg:
+            success = await self.coordinator.async_write_register(reg, 1)
+            if success:
+                await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Stop charging (set CP availability to unavailable)."""
-        # Register 124: CP Availability - write 0 to disable charging
-        success = await self.coordinator.async_write_register(124, 0)
-        if success:
-            await self.coordinator.async_request_refresh()
+        reg = self.coordinator.registers.reg_cp_availability
+        if reg:
+            success = await self.coordinator.async_write_register(reg, 0)
+            if success:
+                await self.coordinator.async_request_refresh()

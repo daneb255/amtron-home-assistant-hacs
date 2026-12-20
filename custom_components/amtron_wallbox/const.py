@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
 DOMAIN = "amtron_wallbox"
 MANUFACTURER = "Mennekes"
 MODEL = "AMTRON"
@@ -11,6 +13,7 @@ CONF_HOST = "host"
 CONF_MODBUS_PORT = "modbus_port"
 CONF_MODBUS_SLAVE_ID = "modbus_slave_id"
 CONF_SCAN_INTERVAL = "scan_interval"
+CONF_PROTOCOL_VARIANT = "protocol_variant"
 
 # Defaults
 DEFAULT_MODBUS_PORT = 502
@@ -18,57 +21,129 @@ DEFAULT_MODBUS_SLAVE_ID = 1
 DEFAULT_SCAN_INTERVAL = 30
 MODBUS_CONNECT_TIMEOUT = 5
 
-# Modbus register addresses (Protocol v1.5)
-# Status registers
-REG_CP_STATUS = 104
-REG_ERROR_CODE_1 = 105
-REG_VEHICLE_STATE = 122
-REG_CP_AVAILABILITY = 124
-REG_SAFE_CURRENT = 131
-REG_COMM_TIMEOUT = 132
-REG_OPERATOR_CURRENT_LIMIT = 134
+# Protocol variants
+PROTOCOL_V15 = "v1.5"
+PROTOCOL_BENDER_OCCI = "bender_omcci"
+DEFAULT_PROTOCOL_VARIANT = PROTOCOL_V15
 
-# Meter registers 200-227 (int32, 2 registers each, high word first)
-REG_ENERGY_L1 = 200
-REG_ENERGY_L2 = 202
-REG_ENERGY_L3 = 204
-REG_POWER_L1 = 206
-REG_POWER_L2 = 208
-REG_POWER_L3 = 210
-REG_CURRENT_L1 = 212  # mA
-REG_CURRENT_L2 = 214
-REG_CURRENT_L3 = 216
-REG_TOTAL_ENERGY = 218
-REG_TOTAL_POWER = 220
-REG_VOLTAGE_L1 = 222
-REG_VOLTAGE_L2 = 224
-REG_VOLTAGE_L3 = 226
-METER_BLOCK_COUNT = 28  # registers 200-227
+PROTOCOL_VARIANTS = [PROTOCOL_V15, PROTOCOL_BENDER_OCCI]
 
-# Charging session registers
-REG_SIGNALED_CURRENT = 706
-REG_MIN_CURRENT_LIMIT = 712
-REG_MAX_CURRENT_EV = 715
-REG_SESSION_ENERGY = 716
-REG_SESSION_DURATION = 718
+PROTOCOL_VARIANT_LABELS = {
+    PROTOCOL_V15: "AMTRON v1.5 (4You 400/500, 4Business 600/700)",
+    PROTOCOL_BENDER_OCCI: "Bender OMCCI (4You 510/560 C2, 4Business C2)",
+}
 
-# Phase switch registers (v1.5)
-REG_PHASE_SWITCH_MODE = 2020
-REG_PHASE_SWITCH_PAUSE = 2021
-REG_PHASE_SWITCH_STATUS = 2022
-REG_ASSIGNED_PHASES = 2023
 
-# HEMS registers (v1.5)
-REG_HEMS_CURRENT_LIMIT = 2000
-REG_HEMS_CURRENT_LIMIT_01A = 2001
-REG_HEMS_POWER_LIMIT = 2002
-REG_HEMS_CONFIG = 2010
-REG_HEMS_COMM_STATUS = 2011
-REG_HEMS_POWER_MIN = 2012
-REG_HEMS_POWER_MAX = 2013
-REG_AUTHORIZATION_STATUS = 2030
+@dataclass(frozen=True)
+class ModbusRegisterMap:
+    """Defines the Modbus register map for a protocol variant."""
 
-# CP Status mapping (IEC 61851)
+    # Identification & protocol detection
+    reg_protocol_version: int = 120
+    reg_device_id: int = 141
+    reg_charge_point_model: int = 142
+    reg_firmware_version: int = 100
+
+    # Status registers
+    reg_cp_status: int = 104
+    reg_error_code_1: int = 105
+    reg_vehicle_state: int = 122
+    reg_cp_availability: int = 124
+    reg_relay_state: int = 140
+    reg_safe_current: int = 131
+    reg_comm_timeout: int = 132
+
+    # Meter registers (int32, 2 registers each, high word first)
+    reg_meter_block_start: int = 200
+    meter_block_count: int = 28  # registers 200-227
+
+    # Charging session registers
+    reg_signaled_current: int = 706
+    reg_max_current_ev: int = 715
+    reg_session_energy: int = 716
+    reg_session_duration: int = 718
+
+    # HEMS registers
+    reg_hems_current_limit: int = 2000
+    reg_hems_current_limit_01a: int = 2001
+    reg_hems_power_limit: int = 2002
+    reg_hems_config: int = 2010
+
+    # Phase switch registers
+    reg_phase_switch_mode: int = 2020
+    reg_assigned_phases: int = 2023
+
+    # Additional registers (protocol 1.6+)
+    reg_ev_battery_state: int = 730
+    reg_smart_vehicle_detected: int = 740
+    reg_soc: int = 2200
+
+    # Value mappings
+    phase_switch_mode_map: dict[int, str] = field(default_factory=dict)
+
+
+# --- Protocol Variant: v1.5 (original implementation) ---
+REGISTER_MAP_V15 = ModbusRegisterMap(
+    reg_hems_current_limit=2000,
+    reg_hems_current_limit_01a=2001,
+    reg_hems_power_limit=2002,
+    reg_hems_config=2010,
+    reg_phase_switch_mode=2020,
+    reg_assigned_phases=2023,
+    phase_switch_mode_map={
+        0: "auto",
+        1: "single_phase",
+        2: "three_phase",
+    },
+)
+
+# --- Protocol Variant: Bender OMCCI (4You 510/560 C2) ---
+# Based on evcc source: https://github.com/evcc-io/evcc/blob/master/charger/bender.go
+REGISTER_MAP_BENDER_OCCI = ModbusRegisterMap(
+    reg_protocol_version=120,
+    reg_device_id=141,
+    reg_charge_point_model=142,
+    reg_firmware_version=100,
+    reg_cp_status=104,
+    reg_vehicle_state=122,
+    reg_relay_state=140,
+    reg_meter_block_start=200,
+    meter_block_count=28,
+    reg_signaled_current=706,
+    reg_max_current_ev=715,
+    reg_session_energy=716,
+    reg_session_duration=718,
+    # HEMS: 1000=legacy (A), 2001=protocol 1.5+ (0.1A), 2002=power (W)
+    reg_hems_current_limit=1000,
+    reg_hems_current_limit_01a=2001,
+    reg_hems_power_limit=2002,
+    reg_hems_config=2010,
+    reg_phase_switch_mode=2020,
+    reg_assigned_phases=2023,
+    reg_ev_battery_state=730,
+    reg_smart_vehicle_detected=740,
+    reg_soc=2200,
+    # evcc: 0=1p only, 1=3p only, 2=dynamic, 3=only without EV
+    phase_switch_mode_map={
+        0: "single_phase_only",
+        1: "three_phase_only",
+        2: "dynamic",
+        3: "without_ev",
+    },
+)
+
+REGISTER_MAPS: dict[str, ModbusRegisterMap] = {
+    PROTOCOL_V15: REGISTER_MAP_V15,
+    PROTOCOL_BENDER_OCCI: REGISTER_MAP_BENDER_OCCI,
+}
+
+
+def get_register_map(variant: str) -> ModbusRegisterMap:
+    """Get the register map for a protocol variant."""
+    return REGISTER_MAPS.get(variant, REGISTER_MAP_V15)
+
+
+# CP Status mapping (IEC 61851) - same for both variants
 CP_STATUS_MAP = {
     0: "unknown",
     1: "available",
@@ -82,7 +157,7 @@ CP_STATUS_MAP = {
     9: "faulted",
 }
 
-# Vehicle state mapping (IEC 61851 control pilot states A-E)
+# Vehicle state mapping (IEC 61851 control pilot states A-E) - same for both variants
 VEHICLE_STATE_MAP = {
     1: "a_not_connected",
     2: "b_connected",
@@ -91,9 +166,5 @@ VEHICLE_STATE_MAP = {
     5: "e_error",
 }
 
-# Phase switch mode mapping
-PHASE_SWITCH_MODE_MAP = {
-    0: "auto",
-    1: "single_phase",
-    2: "three_phase",
-}
+# Mennekes device IDs (register 141)
+MENNEKES_DEVICE_IDS = ["AM", "LK", "VI"]  # Mennekes, Kostal, Viessmann

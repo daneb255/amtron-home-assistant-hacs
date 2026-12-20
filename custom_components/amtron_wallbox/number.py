@@ -15,7 +15,7 @@ from homeassistant.const import UnitOfElectricCurrent
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, REG_HEMS_CURRENT_LIMIT, REG_SAFE_CURRENT
+from .const import DOMAIN
 from .coordinator import AmtronModbusCoordinator
 from .entity import AmtronEntity
 
@@ -24,7 +24,8 @@ from .entity import AmtronEntity
 class AmtronNumberDescription(NumberEntityDescription):
     """Describes an Amtron number entity."""
 
-    register: int
+    # Register attribute name on the ModbusRegisterMap (resolved at runtime)
+    register_attr: str
     data_key: str
 
 
@@ -38,7 +39,7 @@ NUMBERS: tuple[AmtronNumberDescription, ...] = (
         native_min_value=6.0,
         native_max_value=32.0,
         native_step=1.0,
-        register=REG_HEMS_CURRENT_LIMIT,
+        register_attr="reg_hems_current_limit",
         data_key="hems_current_limit",
     ),
     AmtronNumberDescription(
@@ -50,7 +51,7 @@ NUMBERS: tuple[AmtronNumberDescription, ...] = (
         native_min_value=6.0,
         native_max_value=32.0,
         native_step=1.0,
-        register=REG_SAFE_CURRENT,
+        register_attr="reg_safe_current",
         data_key="safe_current",
     ),
 )
@@ -64,9 +65,13 @@ async def async_setup_entry(
     """Set up Amtron Wallbox number entities from a config entry."""
     coordinator: AmtronModbusCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    async_add_entities(
-        AmtronNumber(coordinator, description) for description in NUMBERS
-    )
+    entities = []
+    for description in NUMBERS:
+        register = getattr(coordinator.registers, description.register_attr, None)
+        if register:
+            entities.append(AmtronNumber(coordinator, description, register))
+
+    async_add_entities(entities)
 
 
 class AmtronNumber(AmtronEntity, NumberEntity):
@@ -78,10 +83,12 @@ class AmtronNumber(AmtronEntity, NumberEntity):
         self,
         coordinator: AmtronModbusCoordinator,
         description: AmtronNumberDescription,
+        register: int,
     ) -> None:
         """Initialize the number entity."""
         super().__init__(coordinator, description.key)
         self.entity_description = description
+        self._register = register
 
     @property
     def native_value(self) -> float | None:
@@ -92,7 +99,7 @@ class AmtronNumber(AmtronEntity, NumberEntity):
     async def async_set_native_value(self, value: float) -> None:
         """Set the value."""
         success = await self.coordinator.async_write_register(
-            self.entity_description.register, int(value)
+            self._register, int(value)
         )
         if success:
             await self.coordinator.async_request_refresh()

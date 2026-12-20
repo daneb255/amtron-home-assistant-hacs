@@ -8,7 +8,9 @@
 [![hassfest](https://github.com/daneb255/amtron-home-assistant-hacs/actions/workflows/hassfest.yaml/badge.svg)](https://github.com/daneb255/amtron-home-assistant-hacs/actions/workflows/hassfest.yaml)
 [![HACS Action](https://github.com/daneb255/amtron-home-assistant-hacs/actions/workflows/validate.yaml/badge.svg)](https://github.com/daneb255/amtron-home-assistant-hacs/actions/workflows/validate.yaml)
 
-A custom integration for **Mennekes AMTRON wallboxes** (4You, 4Business, Charge Control) that connects via **Modbus TCP** — fully local, no cloud required.
+A custom integration for **Mennekes AMTRON wallboxes** that connects via **Modbus TCP** — fully local, no cloud, no login required.
+
+> **Note:** Modbus TCP has no authentication. The integration itself needs no password — only the one-time wallbox setup (enabling Modbus TCP) requires web interface access.
 
 ---
 
@@ -18,23 +20,43 @@ A custom integration for **Mennekes AMTRON wallboxes** (4You, 4Business, Charge 
 - **Charging status & vehicle state** — IEC 61851 Control Pilot states A–E
 - **4 binary sensors** — charging active, vehicle connected, error, charge point available
 - **Controls** — start/stop charging, HEMS current limit, safe current, phase switching
+- **Two protocol variants** — for older (v1.5) and newer C2 (Bender OMCCI) models
 - **UI-based configuration** — no YAML required
 - **German & English** — full translation support
 
-## Supported Models
+## Supported Models & Protocol Variants
 
-| Series | Models |
-|--------|--------|
-| AMTRON 4You | 400, 500 |
-| AMTRON 4Business | 600, 700 |
-| AMTRON Charge Control | Professional, Compact |
+The integration supports two protocol variants, selectable during configuration:
+
+| Variant | Models | Description |
+|---------|--------|-------------|
+| **AMTRON v1.5** | 4You 400/500, 4Business 600/700, Charge Control | Original Mennekes Modbus v1.5 register set |
+| **Bender OMCCI** | 4You 510/560 **C2**, 4Business **C2** | Bender/OMCCI register set (based on [evcc](https://github.com/evcc-io/evcc)) |
+
+> **Not sure which variant?** Check your wallbox model number. If it ends in **C2** (e.g., `4You 510 11 C2`), use **Bender OMCCI**. Otherwise use **AMTRON v1.5**.
 
 ## Requirements
 
 - Home Assistant **2024.1.0** or higher
 - [HACS](https://hacs.xyz/) installed
-- **Modbus TCP enabled** on the wallbox (Settings → Modbus TCP)
-- The wallbox allows **only one Modbus TCP connection at a time** — ensure no other system (e.g., energy management) holds the connection
+- **Modbus TCP enabled** on the wallbox (see one-time setup below)
+- The wallbox allows **only one Modbus TCP connection at a time** — ensure no other system (e.g., energy management, evcc) holds the connection
+
+## One-Time Wallbox Setup (Web Interface)
+
+Before adding the integration in Home Assistant, you need to enable Modbus TCP on the wallbox. This is a **one-time setup** via the wallbox web interface:
+
+1. Open `http://<wallbox-ip>` in your browser
+2. Log in with the **operator** account (default: `operator` / `yellow_zone`) or your installer password
+3. Navigate to **Settings → Network → External Energy Management**
+4. Enable **Modbus TCP**
+5. Select the correct **register set**:
+   - For **v1.5** models: Select **"MENNEKES"**
+   - For **C2** models: Select **"Bender"** or **"OMCCI"** (NOT "Phoenix" or "HCC3")
+6. Note the **Slave ID** shown (usually `1` or `255`)
+7. Save and restart the wallbox if prompted
+
+> **Security note:** Modbus TCP has no authentication. Once enabled, any device on the network can read/write to the wallbox. Keep your wallbox on a trusted, isolated network segment.
 
 ## Installation
 
@@ -60,14 +82,17 @@ A custom integration for **Mennekes AMTRON wallboxes** (4You, 4Business, Charge 
 1. Go to **Settings** → **Devices & Services**
 2. Click **+ Add Integration**
 3. Search for **Amtron Wallbox**
-4. Enter your wallbox IP address (default port: `502`, slave ID: `1`)
+4. Fill in the connection details:
 
 | Field | Default | Description |
 |-------|---------|-------------|
 | Host | — | IP address or hostname of the wallbox |
+| Protocol Variant | `v1.5` | Select **Bender OMCCI** for C2 models, **AMTRON v1.5** for older models |
 | Modbus Port | `502` | TCP port for Modbus communication |
-| Slave ID | `1` | Modbus slave/unit ID |
+| Slave ID | `1` | Modbus slave/unit ID (check web interface — some C2 models use `255`) |
 | Scan Interval | `30` | Polling interval in seconds (5–3600) |
+
+> **No password needed.** Modbus TCP does not use authentication. The integration only needs the IP address, port, and slave ID.
 
 ## Entities
 
@@ -106,39 +131,66 @@ A custom integration for **Mennekes AMTRON wallboxes** (4You, 4Business, Charge 
 | `charging_switch` | Switch | Start/stop charging |
 | `hems_current_limit` | Number | HEMS current limit (6–32 A) |
 | `safe_current` | Number | Safe current (6–32 A) |
-| `phase_switch_mode` | Select | Phase switching (Auto/1-phase/3-phase) |
+| `phase_switch_mode` | Select | Phase switching (values vary by protocol variant) |
+
+### Phase Switch Mode Values
+
+The available options depend on the selected protocol variant:
+
+| v1.5 Variant | Bender OMCCI Variant |
+|--------------|---------------------|
+| Auto | Single Phase Only |
+| Single Phase | Three Phase Only |
+| Three Phase | Dynamic |
+| | Only Without EV |
 
 ## Modbus Registers (Reference)
 
-This integration uses **Modbus protocol v1.5** as documented by Mennekes:
+### Common Registers (both variants)
 
 | Register | Description |
 |----------|-------------|
 | 104 | CP Status |
 | 105–112 | Error Codes |
 | 122 | Vehicle State |
-| 124 | CP Availability |
-| 131 | Safe Current |
-| 132 | Communication Timeout |
 | 200–227 | Meter Block (voltage, current, power, energy) |
 | 706 | Signaled Current |
-| 712 | Min Current Limit |
 | 715 | Max Current EV |
 | 716–719 | Session Energy & Duration |
-| 2000 | HEMS Current Limit |
-| 2010 | HEMS Config |
-| 2020 | Phase Switch Mode |
-| 2030 | Authorization Status |
 
-Full register documentation: [Mennekes Modbus TCP Specification (PDF)](https://update.mennekes.de/hcc3/1.13/Description%20Modbus_AMTRON%20HCC3_v01_2021-06-25_en.pdf)
+### v1.5 Variant Specific
+
+| Register | Description |
+|----------|-------------|
+| 124 | CP Availability |
+| 131 | Safe Current |
+| 2000 | HEMS Current Limit |
+| 2020 | Phase Switch Mode (0=auto, 1=1p, 2=3p) |
+
+### Bender OMCCI Variant Specific
+
+| Register | Description |
+|----------|-------------|
+| 120 | Protocol Version |
+| 140 | Relay State |
+| 141 | Device ID ("AM"=Mennekes) |
+| 142 | ChargePoint Model |
+| 1000 | HEMS Current Limit (legacy) |
+| 2001 | HEMS Current Limit (0.1A, protocol 1.5+) |
+| 2020 | Phase Switch Mode (0=1p, 1=3p, 2=dynamic, 3=without EV) |
+| 2023 | Assigned Phases |
+| 2200 | SOC (protocol 1.6+) |
+
+Register documentation: [Mennekes Modbus TCP Specification](https://update.mennekes.de/hcc3/1.13/Description%20Modbus_AMTRON%20HCC3_v01_2021-06-25_en.pdf) and [evcc bender.go](https://github.com/evcc-io/evcc/blob/master/charger/bender.go)
 
 ## Troubleshooting
 
 ### "Failed to connect"
 
-- Verify Modbus TCP is enabled on the wallbox
-- Ensure no other system holds the Modbus connection (the wallbox allows only **one** client)
+- Verify Modbus TCP is enabled on the wallbox (see one-time setup above)
+- Ensure no other system holds the Modbus connection (the wallbox allows only **one** client) — check for evcc, energy managers, or other HA instances
 - Check IP address and port (default: `502`)
+- Verify the **Slave ID** matches your wallbox configuration (`1` or `255`)
 - Verify firewall rules between Home Assistant and the wallbox
 
 ### Sensors show "unavailable"
@@ -146,10 +198,16 @@ Full register documentation: [Mennekes Modbus TCP Specification (PDF)](https://u
 - The wallbox dropped the Modbus connection — check for competing clients
 - Reload the integration (Settings → Devices & Services → Amtron Wallbox → ⋮ → Reload)
 
-### Wrong values
+### Wrong values or missing entities
 
-- Verify your wallbox firmware supports Modbus protocol v1.5
-- Check that the slave ID matches your wallbox configuration (default: `1`)
+- **Wrong protocol variant selected?** C2 models need **Bender OMCCI**, older models need **AMTRON v1.5**. Change it in the integration options.
+- **Wrong register set on wallbox?** Check the web interface — C2 models need "Bender"/"OMCCI", not "Phoenix" or "HCC3".
+- **Wrong Slave ID?** Check the web interface for the configured slave ID.
+
+### Phase switching not working (C2 models)
+
+- Some firmware versions (e.g., 1.5.22) have issues with phase switching — check the [evcc discussions](https://github.com/evcc-io/evcc/discussions) for known problems
+- Ensure the register set is set to "Bender"/"OMCCI" in the wallbox web interface
 
 ## Contributing
 
@@ -168,4 +226,5 @@ MIT License — see [LICENSE](LICENSE)
 - [Home Assistant](https://www.home-assistant.io/) — the amazing open-source home automation platform
 - [HACS](https://hacs.xyz/) — Home Assistant Community Store
 - [pymodbus](https://github.com/pymodbus-dev/pymodbus) — Python Modbus library
+- [evcc](https://github.com/evcc-io/evcc) — for the Bender OMCCI register documentation
 - Mennekes for the AMTRON wallbox hardware and Modbus documentation

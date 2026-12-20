@@ -6,20 +6,22 @@
         "description": "Gib die Verbindungsdaten deiner Amtron Wallbox ein. Modbus TCP muss auf der Wallbox aktiviert sein.",
         "data": {
           "host": "IP-Adresse oder Hostname",
+          "protocol_variant": "Protokoll-Variante",
           "modbus_port": "Modbus TCP Port",
           "modbus_slave_id": "Modbus Slave ID",
           "scan_interval": "Abfrageintervall (Sekunden)"
         },
         "data_description": {
           "host": "z.B. 192.168.1.100 oder wallbox.local",
+          "protocol_variant": "Wähle 'AMTRON v1.5' für 4You 400/500 und 4Business 600/700. Wähle 'Bender OMCCI' für 4You 510/560 C2 und neuere C2-Modelle.",
           "modbus_port": "Standard: 502",
-          "modbus_slave_id": "Standard: 1",
+          "modbus_slave_id": "Standard: 1 (manche Modelle nutzen 255)",
           "scan_interval": "Wie oft die Sensordaten abgefragt werden (5-3600 Sekunden)"
         }
       }
     },
     "error": {
-      "cannot_connect": "Verbindung zur Wallbox fehlgeschlagen. Prüfe IP-Adresse, Port und ob Modbus TCP aktiviert ist.",
+      "cannot_connect": "Verbindung zur Wallbox fehlgeschlagen. Prüfe IP-Adresse, Port, Slave-ID und ob Modbus TCP aktiviert ist.",
       "invalid_host": "Ungültige IP-Adresse oder Hostname.",
       "unknown": "Unerwarteter Fehler. Prüfe die Logs für Details."
     },
@@ -32,10 +34,12 @@
       "init": {
         "title": "Amtron Wallbox Optionen",
         "data": {
-          "scan_interval": "Abfrageintervall (Sekunden)"
+          "scan_interval": "Abfrageintervall (Sekunden)",
+          "protocol_variant": "Protokoll-Variante"
         },
         "data_description": {
-          "scan_interval": "Wie oft die Sensordaten abgefragt werden (5-3600 Sekunden)"
+          "scan_interval": "Wie oft die Sensordaten abgefragt werden (5-3600 Sekunden)",
+          "protocol_variant": "Ändere dies nur, wenn du eine andere Wallbox-Generiation verwendest."
         }
       }
     }
@@ -104,7 +108,11 @@
         "state": {
           "auto": "Automatisch",
           "single_phase": "Einphasig",
-          "three_phase": "Dreiphasig"
+          "three_phase": "Dreiphasig",
+          "single_phase_only": "Nur einphasig",
+          "three_phase_only": "Nur dreiphasig",
+          "dynamic": "Dynamisch",
+          "without_ev": "Nur ohne EV"
         }
       }
     },

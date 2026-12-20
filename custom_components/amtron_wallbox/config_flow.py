@@ -7,7 +7,7 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.update_coordinator import UpdateFailed
@@ -15,11 +15,15 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from .const import (
     CONF_MODBUS_PORT,
     CONF_MODBUS_SLAVE_ID,
+    CONF_PROTOCOL_VARIANT,
     CONF_SCAN_INTERVAL,
     DEFAULT_MODBUS_PORT,
     DEFAULT_MODBUS_SLAVE_ID,
+    DEFAULT_PROTOCOL_VARIANT,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    PROTOCOL_VARIANT_LABELS,
+    PROTOCOL_VARIANTS,
 )
 from .coordinator import AmtronModbusCoordinator
 
@@ -28,6 +32,9 @@ _LOGGER = logging.getLogger(__name__)
 STEP_USER_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_HOST): str,
+        vol.Optional(
+            CONF_PROTOCOL_VARIANT, default=DEFAULT_PROTOCOL_VARIANT
+        ): vol.In(PROTOCOL_VARIANTS),
         vol.Optional(CONF_MODBUS_PORT, default=DEFAULT_MODBUS_PORT): vol.All(
             vol.Coerce(int), vol.Range(min=1, max=65535)
         ),
@@ -57,13 +64,14 @@ class AmtronWallboxConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             port = user_input[CONF_MODBUS_PORT]
             slave_id = user_input[CONF_MODBUS_SLAVE_ID]
             scan_interval = user_input[CONF_SCAN_INTERVAL]
+            protocol_variant = user_input[CONF_PROTOCOL_VARIANT]
 
             if not host:
                 errors[CONF_HOST] = "invalid_host"
             else:
                 # Validate connection
                 coordinator = AmtronModbusCoordinator(
-                    self.hass, host, port, slave_id, scan_interval
+                    self.hass, host, port, slave_id, scan_interval, protocol_variant
                 )
                 try:
                     await coordinator._async_update_data()
@@ -87,11 +95,18 @@ class AmtronWallboxConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         CONF_MODBUS_PORT: port,
                         CONF_MODBUS_SLAVE_ID: slave_id,
                         CONF_SCAN_INTERVAL: scan_interval,
+                        CONF_PROTOCOL_VARIANT: protocol_variant,
                     },
                 )
 
         return self.async_show_form(
-            step_id="user", data_schema=STEP_USER_SCHEMA, errors=errors
+            step_id="user",
+            data_schema=STEP_USER_SCHEMA,
+            errors=errors,
+            description_placeholders={
+                "protocol_v15": PROTOCOL_VARIANT_LABELS["v1.5"],
+                "protocol_bender": PROTOCOL_VARIANT_LABELS["bender_omcci"],
+            },
         )
 
     @staticmethod
@@ -126,6 +141,15 @@ class AmtronWallboxOptionsFlow(config_entries.OptionsFlow):
                         self._entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
                     ),
                 ): vol.All(vol.Coerce(int), vol.Range(min=5, max=3600)),
+                vol.Optional(
+                    CONF_PROTOCOL_VARIANT,
+                    default=self._entry.options.get(
+                        CONF_PROTOCOL_VARIANT,
+                        self._entry.data.get(
+                            CONF_PROTOCOL_VARIANT, DEFAULT_PROTOCOL_VARIANT
+                        ),
+                    ),
+                ): vol.In(PROTOCOL_VARIANTS),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

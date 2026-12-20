@@ -6,20 +6,22 @@
         "description": "Enter your Amtron wallbox connection details. Modbus TCP must be enabled on the wallbox.",
         "data": {
           "host": "IP address or hostname",
+          "protocol_variant": "Protocol variant",
           "modbus_port": "Modbus TCP port",
           "modbus_slave_id": "Modbus slave ID",
           "scan_interval": "Scan interval (seconds)"
         },
         "data_description": {
           "host": "e.g. 192.168.1.100 or wallbox.local",
+          "protocol_variant": "Select 'AMTRON v1.5' for 4You 400/500 and 4Business 600/700. Select 'Bender OMCCI' for 4You 510/560 C2 and newer C2 models.",
           "modbus_port": "Default: 502",
-          "modbus_slave_id": "Default: 1",
+          "modbus_slave_id": "Default: 1 (some models use 255)",
           "scan_interval": "How often sensor data is polled (5-3600 seconds)"
         }
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect to the wallbox. Check IP address, port, and that Modbus TCP is enabled.",
+      "cannot_connect": "Failed to connect to the wallbox. Check IP address, port, slave ID, and that Modbus TCP is enabled.",
       "invalid_host": "Invalid IP address or hostname.",
       "unknown": "Unexpected error. Check the logs for details."
     },
@@ -32,10 +34,12 @@
       "init": {
         "title": "Amtron Wallbox Options",
         "data": {
-          "scan_interval": "Scan interval (seconds)"
+          "scan_interval": "Scan interval (seconds)",
+          "protocol_variant": "Protocol variant"
         },
         "data_description": {
-          "scan_interval": "How often sensor data is polled (5-3600 seconds)"
+          "scan_interval": "How often sensor data is polled (5-3600 seconds)",
+          "protocol_variant": "Only change this if you are using a different wallbox generation."
         }
       }
     }
@@ -104,7 +108,11 @@
         "state": {
           "auto": "Automatic",
           "single_phase": "Single Phase",
-          "three_phase": "Three Phase"
+          "three_phase": "Three Phase",
+          "single_phase_only": "Single Phase Only",
+          "three_phase_only": "Three Phase Only",
+          "dynamic": "Dynamic",
+          "without_ev": "Only Without EV"
         }
       }
     },

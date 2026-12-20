@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, PHASE_SWITCH_MODE_MAP, REG_PHASE_SWITCH_MODE
+from .const import DOMAIN
 from .coordinator import AmtronModbusCoordinator
 from .entity import AmtronEntity
 
@@ -18,19 +18,18 @@ from .entity import AmtronEntity
 class AmtronSelectDescription(SelectEntityDescription):
     """Describes an Amtron select entity."""
 
-    register: int
+    register_attr: str
     data_key: str
-    options_map: dict[int, str]
+    options_map_attr: str
 
 
 SELECTS: tuple[AmtronSelectDescription, ...] = (
     AmtronSelectDescription(
         key="phase_switch_mode",
         translation_key="phase_switch_mode",
-        options=list(PHASE_SWITCH_MODE_MAP.values()),
-        register=REG_PHASE_SWITCH_MODE,
+        register_attr="reg_phase_switch_mode",
         data_key="phase_switch_mode",
-        options_map=PHASE_SWITCH_MODE_MAP,
+        options_map_attr="phase_switch_mode_map",
     ),
 )
 
@@ -43,9 +42,16 @@ async def async_setup_entry(
     """Set up Amtron Wallbox select entities from a config entry."""
     coordinator: AmtronModbusCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    async_add_entities(
-        AmtronSelect(coordinator, description) for description in SELECTS
-    )
+    entities = []
+    for description in SELECTS:
+        register = getattr(coordinator.registers, description.register_attr, None)
+        options_map = getattr(coordinator.registers, description.options_map_attr, None)
+        if register and options_map:
+            entities.append(
+                AmtronSelect(coordinator, description, register, options_map)
+            )
+
+    async_add_entities(entities)
 
 
 class AmtronSelect(AmtronEntity, SelectEntity):
@@ -57,10 +63,15 @@ class AmtronSelect(AmtronEntity, SelectEntity):
         self,
         coordinator: AmtronModbusCoordinator,
         description: AmtronSelectDescription,
+        register: int,
+        options_map: dict[int, str],
     ) -> None:
         """Initialize the select entity."""
         super().__init__(coordinator, description.key)
         self.entity_description = description
+        self._register = register
+        self._options_map = options_map
+        self._attr_options = list(options_map.values())
 
     @property
     def current_option(self) -> str | None:
@@ -68,15 +79,14 @@ class AmtronSelect(AmtronEntity, SelectEntity):
         value = (self.coordinator.data or {}).get(self.entity_description.data_key)
         if value is None:
             return None
-        return self.entity_description.options_map.get(value)
+        return self._options_map.get(value)
 
     async def async_select_option(self, option: str) -> None:
         """Select an option."""
-        # Reverse lookup: find the register value for the selected option
-        for reg_value, opt in self.entity_description.options_map.items():
+        for reg_value, opt in self._options_map.items():
             if opt == option:
                 success = await self.coordinator.async_write_register(
-                    self.entity_description.register, reg_value
+                    self._register, reg_value
                 )
                 if success:
                     await self.coordinator.async_request_refresh()
