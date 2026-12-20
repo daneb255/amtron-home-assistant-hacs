@@ -40,7 +40,7 @@ STEP_USER_SCHEMA = vol.Schema(
         ),
         vol.Optional(
             CONF_MODBUS_SLAVE_ID, default=DEFAULT_MODBUS_SLAVE_ID
-        ): vol.All(vol.Coerce(int), vol.Range(min=1, max=247)),
+        ): vol.All(vol.Coerce(int), vol.Range(min=1, max=255)),
         vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(
             vol.Coerce(int), vol.Range(min=5, max=3600)
         ),

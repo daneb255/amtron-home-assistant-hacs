@@ -38,10 +38,10 @@ PROTOCOL_VARIANT_LABELS = {
 class ModbusRegisterMap:
     """Defines the Modbus register map for a protocol variant."""
 
-    # Identification & protocol detection
-    reg_protocol_version: int = 120
-    reg_device_id: int = 141
-    reg_charge_point_model: int = 142
+    # Identification & protocol detection (0 = not supported by this variant)
+    reg_protocol_version: int = 0
+    reg_device_id: int = 0
+    reg_charge_point_model: int = 0
     reg_firmware_version: int = 100
 
     # Status registers
@@ -49,7 +49,7 @@ class ModbusRegisterMap:
     reg_error_code_1: int = 105
     reg_vehicle_state: int = 122
     reg_cp_availability: int = 124
-    reg_relay_state: int = 140
+    reg_relay_state: int = 0
     reg_safe_current: int = 131
     reg_comm_timeout: int = 132
 
@@ -71,12 +71,12 @@ class ModbusRegisterMap:
 
     # Phase switch registers
     reg_phase_switch_mode: int = 2020
-    reg_assigned_phases: int = 2023
+    reg_assigned_phases: int = 0
 
-    # Additional registers (protocol 1.6+)
-    reg_ev_battery_state: int = 730
-    reg_smart_vehicle_detected: int = 740
-    reg_soc: int = 2200
+    # Additional registers (protocol 1.6+, 0 = not supported by this variant)
+    reg_ev_battery_state: int = 0
+    reg_smart_vehicle_detected: int = 0
+    reg_soc: int = 0
 
     # Value mappings
     phase_switch_mode_map: dict[int, str] = field(default_factory=dict)
@@ -89,7 +89,6 @@ REGISTER_MAP_V15 = ModbusRegisterMap(
     reg_hems_power_limit=2002,
     reg_hems_config=2010,
     reg_phase_switch_mode=2020,
-    reg_assigned_phases=2023,
     phase_switch_mode_map={
         0: "auto",
         1: "single_phase",
