@@ -1,135 +1,171 @@
-# Amtron Wallbox – Home Assistant Integration
+# Amtron Wallbox for Home Assistant
 
-Eine HACS-kompatible Custom Integration für **Mennekes AMTRON Wallboxen** (4You, 4Business, Charge Control) mit Anbindung über **Modbus TCP**.
+[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-blue.svg)](https://www.home-assistant.io/)
+[![License](https://img.shields.io/github/license/daneb255/amtron-home-assistant-hacs)](LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/daneb255/amtron-home-assistant-hacs)](https://github.com/daneb255/amtron-home-assistant-hacs/releases)
+[![GitHub issues](https://img.shields.io/github/issues/daneb255/amtron-home-assistant-hacs)](https://github.com/daneb255/amtron-home-assistant-hacs/issues)
+[![hassfest](https://github.com/daneb255/amtron-home-assistant-hacs/actions/workflows/hassfest.yaml/badge.svg)](https://github.com/daneb255/amtron-home-assistant-hacs/actions/workflows/hassfest.yaml)
+[![HACS Action](https://github.com/daneb255/amtron-home-assistant-hacs/actions/workflows/validate.yaml/badge.svg)](https://github.com/daneb255/amtron-home-assistant-hacs/actions/workflows/validate.yaml)
+
+A custom integration for **Mennekes AMTRON wallboxes** (4You, 4Business, Charge Control) that connects via **Modbus TCP** — fully local, no cloud required.
+
+---
 
 ## Features
 
-- **22 Sensoren**: Spannung, Strom, Leistung, Energie pro Phase und gesamt
-- **Ladestatus & Fahrzeugstatus** (IEC 61851 CP States A–E)
-- **4 Binary Sensoren**: Ladevorgang aktiv, Fahrzeug verbunden, Fehler, Ladepunkt verfügbar
-- **Steuerung**: Ladevorgang starten/stoppen, HEMS-Stromlimit, Safe Current, Phasenumschaltung
-- **Konfiguration über die UI** (Config Flow) – kein YAML nötig
-- **Deutsch & Englisch** sprachunterstützt
+- **22 sensors** — voltage, current, power, and energy per phase plus totals
+- **Charging status & vehicle state** — IEC 61851 Control Pilot states A–E
+- **4 binary sensors** — charging active, vehicle connected, error, charge point available
+- **Controls** — start/stop charging, HEMS current limit, safe current, phase switching
+- **UI-based configuration** — no YAML required
+- **German & English** — full translation support
 
-## Unterstützte Modelle
+## Supported Models
 
-| Serie | Modelle |
-|-------|---------|
+| Series | Models |
+|--------|--------|
 | AMTRON 4You | 400, 500 |
 | AMTRON 4Business | 600, 700 |
 | AMTRON Charge Control | Professional, Compact |
 
-## Voraussetzungen
+## Requirements
 
-- Home Assistant 2024.1.0 oder höher
-- [HACS](https://hacs.xyz/) installiert
-- Modbus TCP auf der Wallbox aktiviert (Menü: *Einstellungen → Modbus TCP*)
-- Die Wallbox erlaubt **nur eine Modbus-TCP-Verbindung gleichzeitig** – stelle sicher, dass kein anderes System (z.B. Energiemanagement) die Verbindung hält.
+- Home Assistant **2024.1.0** or higher
+- [HACS](https://hacs.xyz/) installed
+- **Modbus TCP enabled** on the wallbox (Settings → Modbus TCP)
+- The wallbox allows **only one Modbus TCP connection at a time** — ensure no other system (e.g., energy management) holds the connection
 
 ## Installation
 
-### Über HACS (empfohlen)
+### Via HACS (recommended)
 
-1. Öffne **HACS** in Home Assistant
-2. Gehe zu **Integrationen** → **⋮** → **Benutzerdefinierte Repositories**
-3. Füge diese Repository-URL hinzu und wähle Kategorie **Integration**:
+1. Open **HACS** in Home Assistant
+2. Go to **Integrations** → **⋮** → **Custom repositories**
+3. Add this repository URL and select category **Integration**:
    ```
    https://github.com/daneb255/amtron-home-assistant-hacs
    ```
-4. Klicke auf **Hinzufügen** und installiere die Integration
-5. Starte Home Assistant neu
+4. Click **Add** and install the integration
+5. Restart Home Assistant
 
-### Manuell
+### Manual
 
-1. Lade das neueste Release herunter
-2. Entpacke die ZIP und kopiere `custom_components/amtron_wallbox/` nach `config/custom_components/` in deiner Home-Assistant-Installation
-3. Starte Home Assistant neu
+1. Download the latest [release](https://github.com/daneb255/amtron-home-assistant-hacs/releases)
+2. Extract the ZIP and copy `custom_components/amtron_wallbox/` to `config/custom_components/` in your Home Assistant installation
+3. Restart Home Assistant
 
-## Konfiguration
+## Configuration
 
-1. Gehe zu **Einstellungen** → **Geräte & Dienste**
-2. Klicke auf **+ Integration hinzufügen**
-3. Suche nach **Amtron Wallbox**
-4. Gib die IP-Adresse deiner Wallbox ein (Standard-Port: `502`, Slave-ID: `1`)
+1. Go to **Settings** → **Devices & Services**
+2. Click **+ Add Integration**
+3. Search for **Amtron Wallbox**
+4. Enter your wallbox IP address (default port: `502`, slave ID: `1`)
 
-## Entitäten
+| Field | Default | Description |
+|-------|---------|-------------|
+| Host | — | IP address or hostname of the wallbox |
+| Modbus Port | `502` | TCP port for Modbus communication |
+| Slave ID | `1` | Modbus slave/unit ID |
+| Scan Interval | `30` | Polling interval in seconds (5–3600) |
 
-### Sensoren
+## Entities
 
-| Entität | Beschreibung | Einheit |
-|---------|-------------|---------|
-| `voltage_l1/l2/l3` | Spannung pro Phase | V |
-| `current_l1/l2/l3` | Strom pro Phase | A |
-| `power_l1/l2/l3` | Leistung pro Phase | W |
-| `total_power` | Gesamtleistung | W |
-| `energy_l1/l2/l3` | Energie pro Phase (kumuliert) | kWh |
-| `total_energy` | Gesamtenergie (kumuliert) | kWh |
-| `session_energy` | Energie des aktuellen Ladevorgangs | kWh |
-| `session_duration` | Dauer des aktuellen Ladevorgangs | s |
-| `signaled_current` | Signalisierter Ladestrom | A |
-| `max_current_ev` | Maximaler Strom (Fahrzeug) | A |
-| `safe_current` | Safe Current | A |
-| `hems_current_limit` | HEMS Stromlimit | A |
-| `cp_status` | Ladestatus (IEC 61851) | – |
-| `vehicle_state` | Fahrzeugstatus (CP State A–E) | – |
+### Sensors
 
-### Binary Sensoren
+| Entity | Description | Unit | Device Class |
+|--------|-------------|------|--------------|
+| `voltage_l1/l2/l3` | Voltage per phase | V | `voltage` |
+| `current_l1/l2/l3` | Current per phase | A | `current` |
+| `power_l1/l2/l3` | Power per phase | W | `power` |
+| `total_power` | Total power | W | `power` |
+| `energy_l1/l2/l3` | Energy per phase (cumulative) | kWh | `energy` |
+| `total_energy` | Total energy (cumulative) | kWh | `energy` |
+| `session_energy` | Current session energy | kWh | `energy` |
+| `session_duration` | Current session duration | s | `duration` |
+| `signaled_current` | Signaled charging current | A | `current` |
+| `max_current_ev` | Maximum current (EV) | A | `current` |
+| `safe_current` | Safe current | A | `current` |
+| `hems_current_limit` | HEMS current limit | A | `current` |
+| `cp_status` | Charging status (IEC 61851) | — | `enum` |
+| `vehicle_state` | Vehicle state (CP A–E) | — | `enum` |
 
-| Entität | Beschreibung |
-|---------|-------------|
-| `charging_active` | Ladevorgang läuft |
-| `vehicle_connected` | Fahrzeug ist verbunden |
-| `error_active` | Fehlerzustand aktiv |
-| `cp_available` | Ladepunkt verfügbar |
+### Binary Sensors
 
-### Steuerungen
+| Entity | Description | Device Class |
+|--------|-------------|--------------|
+| `charging_active` | Charging in progress | `power` |
+| `vehicle_connected` | Vehicle is connected | `connectivity` |
+| `error_active` | Error state active | `problem` |
+| `cp_available` | Charge point available | `connectivity` |
 
-| Entität | Typ | Beschreibung |
-|---------|-----|-------------|
-| `charging_switch` | Switch | Ladevorgang starten/stoppen |
-| `hems_current_limit` | Number | HEMS-Stromlimit (6–32 A) |
-| `safe_current` | Number | Safe Current (6–32 A) |
-| `phase_switch_mode` | Select | Phasenumschaltung (Auto/1-phasig/3-phasig) |
+### Controls
 
-## Modbus-Register (Referenz)
+| Entity | Type | Description |
+|--------|------|-------------|
+| `charging_switch` | Switch | Start/stop charging |
+| `hems_current_limit` | Number | HEMS current limit (6–32 A) |
+| `safe_current` | Number | Safe current (6–32 A) |
+| `phase_switch_mode` | Select | Phase switching (Auto/1-phase/3-phase) |
 
-Die Integration nutzt das **Modbus-Protokoll v1.5** der AMTRON Wallboxen:
+## Modbus Registers (Reference)
 
-| Register | Beschreibung |
+This integration uses **Modbus protocol v1.5** as documented by Mennekes:
+
+| Register | Description |
 |----------|-------------|
 | 104 | CP Status |
+| 105–112 | Error Codes |
 | 122 | Vehicle State |
 | 124 | CP Availability |
 | 131 | Safe Current |
-| 200–227 | Meter Block (Spannung, Strom, Leistung, Energie) |
+| 132 | Communication Timeout |
+| 200–227 | Meter Block (voltage, current, power, energy) |
 | 706 | Signaled Current |
+| 712 | Min Current Limit |
 | 715 | Max Current EV |
 | 716–719 | Session Energy & Duration |
 | 2000 | HEMS Current Limit |
+| 2010 | HEMS Config |
 | 2020 | Phase Switch Mode |
+| 2030 | Authorization Status |
 
-Vollständige Registerdokumentation: [Mennekes Modbus TCP Spezifikation](https://update.mennekes.de/hcc3/1.13/Description%20Modbus_AMTRON%20HCC3_v01_2021-06-25_en.pdf)
+Full register documentation: [Mennekes Modbus TCP Specification (PDF)](https://update.mennekes.de/hcc3/1.13/Description%20Modbus_AMTRON%20HCC3_v01_2021-06-25_en.pdf)
 
-## Fehlerbehebung
+## Troubleshooting
 
-### "Verbindung fehlgeschlagen"
+### "Failed to connect"
 
-- Prüfe, ob Modbus TCP auf der Wallbox aktiviert ist
-- Stelle sicher, dass kein anderes System die Modbus-Verbindung hält (die Wallbox erlaubt nur **einen** Client)
-- Prüfe IP-Adresse und Port (Standard: `502`)
-- Prüfe die Firewall-Regeln zwischen Home Assistant und der Wallbox
+- Verify Modbus TCP is enabled on the wallbox
+- Ensure no other system holds the Modbus connection (the wallbox allows only **one** client)
+- Check IP address and port (default: `502`)
+- Verify firewall rules between Home Assistant and the wallbox
 
-### Sensoren zeigen "unavailable"
+### Sensors show "unavailable"
 
-- Die Wallbox hat die Modbus-Verbindung getrennt – prüfe, ob ein anderes System zugreift
-- Starte die Integration neu (Einstellungen → Geräte & Dienste → Amtron Wallbox → ⋮ → Neu laden)
+- The wallbox dropped the Modbus connection — check for competing clients
+- Reload the integration (Settings → Devices & Services → Amtron Wallbox → ⋮ → Reload)
 
-## Lizenz
+### Wrong values
 
-MIT License – siehe [LICENSE](LICENSE)
+- Verify your wallbox firmware supports Modbus protocol v1.5
+- Check that the slave ID matches your wallbox configuration (default: `1`)
 
-## Credits
+## Contributing
 
-Inspiriert von der Community-Arbeit rund um Mennekes AMTRON Integrationen, insbesondere:
-- [nobelp/mennekes-amtron-ha](https://github.com/nobelp/mennekes-amtron-ha)
-- [TenOfNine/Mennekes-HA-Integration](https://github.com/TenOfNine/Mennekes-HA-Integration)
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to submit pull requests, report issues, and contribute to this project.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for security policies and how to report vulnerabilities.
+
+## License
+
+MIT License — see [LICENSE](LICENSE)
+
+## Acknowledgements
+
+- [Home Assistant](https://www.home-assistant.io/) — the amazing open-source home automation platform
+- [HACS](https://hacs.xyz/) — Home Assistant Community Store
+- [pymodbus](https://github.com/pymodbus-dev/pymodbus) — Python Modbus library
+- Mennekes for the AMTRON wallbox hardware and Modbus documentation
