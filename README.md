@@ -34,8 +34,8 @@ Eine HACS-kompatible Custom Integration für **Mennekes AMTRON Wallboxen** (4You
 2. Gehe zu **Integrationen** → **⋮** → **Benutzerdefinierte Repositories**
 3. Füge diese Repository-URL hinzu und wähle Kategorie **Integration**:
    ```
-   https://github.com/danielbitzer/amtron-home-assistant-hacs
-   """
+   https://github.com/daneb255/amtron-home-assistant-hacs
+   ```
 4. Klicke auf **Hinzufügen** und installiere die Integration
 5. Starte Home Assistant neu
 
