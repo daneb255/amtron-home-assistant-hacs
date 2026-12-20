@@ -24,13 +24,15 @@ MODBUS_CONNECT_TIMEOUT = 5
 # Protocol variants
 PROTOCOL_V15 = "v1.5"
 PROTOCOL_BENDER_OCCI = "bender_omcci"
+PROTOCOL_HCC3 = "mennekes_hcc3"
 DEFAULT_PROTOCOL_VARIANT = PROTOCOL_V15
 
-PROTOCOL_VARIANTS = [PROTOCOL_V15, PROTOCOL_BENDER_OCCI]
+PROTOCOL_VARIANTS = [PROTOCOL_V15, PROTOCOL_BENDER_OCCI, PROTOCOL_HCC3]
 
 PROTOCOL_VARIANT_LABELS = {
     PROTOCOL_V15: "AMTRON v1.5 (4You 400/500, 4Business 600/700)",
     PROTOCOL_BENDER_OCCI: "Bender OMCCI (4You 510/560 C2, 4Business C2)",
+    PROTOCOL_HCC3: "Mennekes HCC3 (Xtra/Premium, SW 1.13, Unit 255)",
 }
 
 
@@ -77,6 +79,11 @@ class ModbusRegisterMap:
     reg_ev_battery_state: int = 0
     reg_smart_vehicle_detected: int = 0
     reg_soc: int = 0
+
+    # HCC3: input register block (function 0x04) and charge-control holding register
+    reg_hcc3_input_start: int = 0
+    hcc3_input_count: int = 0
+    reg_charge_control: int = 0
 
     # Value mappings
     phase_switch_mode_map: dict[int, str] = field(default_factory=dict)
@@ -131,9 +138,34 @@ REGISTER_MAP_BENDER_OCCI = ModbusRegisterMap(
     },
 )
 
+# --- Protocol Variant: Mennekes HCC3 (older Xtra/Premium, SW 1.13) ---
+# Official doc: Description Modbus_AMTRON HCC3 v01 2021-06-25.
+# Unit identifier is 0xFF (255). Status/meter values are INPUT registers
+# (function 0x04) at 0x0302..0x0310; current limit and charge control are
+# HOLDING registers (function 0x03/0x06) at 0x0400/0x0401.
+REGISTER_MAP_HCC3 = ModbusRegisterMap(
+    reg_cp_status=0,
+    reg_vehicle_state=0,
+    reg_cp_availability=0,
+    reg_safe_current=0,
+    reg_meter_block_start=0,
+    meter_block_count=0,
+    reg_signaled_current=0,
+    reg_max_current_ev=0,
+    reg_session_energy=0,
+    reg_session_duration=0,
+    reg_hems_current_limit=0x0400,  # Customer Current Limitation [A]
+    reg_phase_switch_mode=0,
+    reg_hcc3_input_start=0x0302,  # CP State .. Actual power consumption
+    hcc3_input_count=15,  # 0x0302..0x0310 inclusive
+    reg_charge_control=0x0401,  # 1=Pause, 2=Continue, 3=Terminate, 4=Start
+    phase_switch_mode_map={},
+)
+
 REGISTER_MAPS: dict[str, ModbusRegisterMap] = {
     PROTOCOL_V15: REGISTER_MAP_V15,
     PROTOCOL_BENDER_OCCI: REGISTER_MAP_BENDER_OCCI,
+    PROTOCOL_HCC3: REGISTER_MAP_HCC3,
 }
 
 

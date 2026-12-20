@@ -13,6 +13,7 @@ from .const import (
     DEFAULT_PROTOCOL_VARIANT,
     DOMAIN,
     MODBUS_CONNECT_TIMEOUT,
+    PROTOCOL_HCC3,
     ModbusRegisterMap,
     get_register_map,
 )
@@ -22,6 +23,11 @@ _LOGGER = logging.getLogger(__name__)
 
 def _to_uint32(high: int, low: int) -> int:
     """Combine two registers into an unsigned 32-bit value, high word first."""
+    return (high << 16) | low
+
+
+def _to_uint32_le(low: int, high: int) -> int:
+    """Combine two registers into an unsigned 32-bit value, low word first (HCC3)."""
     return (high << 16) | low
 
 
@@ -115,6 +121,9 @@ class AmtronModbusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             client = await self._get_client()
             reg = self._registers
             data: dict[str, Any] = {}
+
+            if self._protocol_variant == PROTOCOL_HCC3:
+                return await self._async_update_hcc3(client)
 
             # --- Protocol detection (Bender OMCCI variant only) ---
             if reg.reg_protocol_version:
@@ -277,6 +286,12 @@ class AmtronModbusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if not r.isError():
                     data["soc"] = r.registers[0]
 
+            if not any(k in data for k in ("cp_status", "vehicle_state", "total_power", "session_energy")):
+                raise UpdateFailed(
+                    "Wallbox responded, but no supported registers were readable — "
+                    "check protocol variant, register set and slave ID."
+                )
+
             return data
 
         except UpdateFailed:
@@ -284,6 +299,61 @@ class AmtronModbusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception as err:
             self._discard_client()
             raise UpdateFailed(f"Modbus communication error: {err}") from err
+
+    async def _async_update_hcc3(self, client) -> dict[str, Any]:
+        """Fetch data from a Mennekes HCC3 wallbox (input registers, unit 0xFF)."""
+        reg = self._registers
+        data: dict[str, Any] = {}
+        start = reg.reg_hcc3_input_start
+        count = reg.hcc3_input_count
+        if not start or not count:
+            raise UpdateFailed("HCC3 register map is not configured")
+
+        r = await client.read_input_registers(start, count=count, device_id=self._slave_id)
+        if r is None or r.isError() or len(r.registers) < count:
+            raise UpdateFailed("HCC3 input registers 0x0302..0x0310 are not readable")
+
+        regs = r.registers
+        raw_cp_state = regs[0]   # 0x0302 CP State
+        raw_error = regs[2]      # 0x0304 HCC3 Error Code
+        raw_state = regs[3]      # 0x0305 AMTRON State
+
+        data["error_codes"] = [raw_error]
+        data["hcc3_cp_state"] = raw_cp_state
+        data["hcc3_amtron_state"] = raw_state
+        data["hcc3_error_code"] = raw_error
+
+        # Map HCC3 states onto the canonical values used by the entities.
+        data["vehicle_state"] = {
+            1: 1, 2: 1,  # A1/A2 -> not connected
+            3: 2, 4: 2,  # B1/B2 -> connected
+            5: 3, 6: 3,  # C1/C2 -> charging
+            7: 4, 8: 4,  # D1/D2 -> charging/ventilation
+        }.get(raw_cp_state, 0)
+        data["cp_status"] = {
+            0: 1,  # Idle -> available
+            1: 2,  # Standby Authorize -> preparing
+            2: 2,  # Standby Connect -> preparing
+            3: 3,  # Charging
+            4: 4,  # Paused -> suspended_evse
+            5: 6,  # Terminated -> finishing
+            6: 9,  # Error -> faulted
+        }.get(raw_state, 0)
+        data["cp_availability"] = 0 if raw_state == 6 else 1
+
+        # UINT32 values are low word first on HCC3.
+        session_wh = _to_uint32_le(regs[11], regs[12])      # 0x030D/0x030E
+        data["session_energy"] = round(session_wh / 1000.0, 3)
+        data["total_power"] = _to_uint32_le(regs[13], regs[14])  # 0x030F/0x0310 [W]
+
+        if reg.reg_hems_current_limit:
+            rr = await client.read_holding_registers(
+                reg.reg_hems_current_limit, count=1, device_id=self._slave_id
+            )
+            if rr is not None and not rr.isError() and len(rr.registers) >= 1:
+                data["hems_current_limit"] = rr.registers[0]
+
+        return data
 
     async def async_write_register(self, address: int, value: int) -> bool:
         """Write a single register to the wallbox."""

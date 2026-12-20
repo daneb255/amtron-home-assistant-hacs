@@ -13,9 +13,9 @@
         },
         "data_description": {
           "host": "z.B. 192.168.1.100 oder wallbox.local",
-          "protocol_variant": "Wähle 'AMTRON v1.5' für 4You 400/500 und 4Business 600/700. Wähle 'Bender OMCCI' für 4You 510/560 C2 und neuere C2-Modelle.",
+          "protocol_variant": "Wähle 'AMTRON v1.5' für 4You 400/500 und 4Business 600/700, 'Bender OMCCI' für C2-Modelle und 'Mennekes HCC3' für ältere Xtra/Premium mit HCC3 (Unit 255).",
           "modbus_port": "Standard: 502",
-          "modbus_slave_id": "Standard: 1 (manche Modelle nutzen 255)",
+          "modbus_slave_id": "Standard: 1; HCC3 nutzt 255 (0xFF)",
           "scan_interval": "Wie oft die Sensordaten abgefragt werden (5-3600 Sekunden)"
         }
       }

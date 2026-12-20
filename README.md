@@ -32,8 +32,9 @@ The integration supports two protocol variants, selectable during configuration:
 |---------|--------|-------------|
 | **AMTRON v1.5** | 4You 400/500, 4Business 600/700, Charge Control | Original Mennekes Modbus v1.5 register set |
 | **Bender OMCCI** | 4You 510/560 **C2**, 4Business **C2** | Bender/OMCCI register set (based on [evcc](https://github.com/evcc-io/evcc)) |
+| **Mennekes HCC3** | Older Xtra/Premium with HCC3 (SW 1.13) | Official HCC3 map: input registers `0x0302..0x0310`, holding `0x0400/0x0401`, unit `0xFF` (255) |
 
-> **Not sure which variant?** Check your wallbox model number. If it ends in **C2** (e.g., `4You 510 11 C2`), use **Bender OMCCI**. Otherwise use **AMTRON v1.5**.
+> **Not sure which variant?** If the model ends in **C2** (e.g., `4You 510 11 C2`), use **Bender OMCCI**. If the web interface shows **Unit ID 0xFF/255** and an HCC3 service interface, use **Mennekes HCC3**. Otherwise use **AMTRON v1.5**.
 
 ## Requirements
 
@@ -52,8 +53,9 @@ Before adding the integration in Home Assistant, you need to enable Modbus TCP o
 4. Enable **Modbus TCP**
 5. Select the correct **register set**:
    - For **v1.5** models: Select **"MENNEKES"**
-   - For **C2** models: Select **"Bender"** or **"OMCCI"** (NOT "Phoenix" or "HCC3")
-6. Note the **Slave ID** shown (usually `1` or `255`)
+   - For **C2** models: Select **"Bender"** or **"OMCCI"** (NOT "Phoenix")
+   - For **HCC3** models: enable the Modbus TCP server in the service interface and use **Unit ID `0xFF`/`255`**. The HCC3 Modbus server is not active in operation modes **Energy Manager** or **SCU**.
+6. Note the **Slave ID** shown (`1` for many v1.5/C2 models, `255`/`0xFF` for HCC3)
 7. Save and restart the wallbox if prompted
 
 > **Security note:** Modbus TCP has no authentication. Once enabled, any device on the network can read/write to the wallbox. Keep your wallbox on a trusted, isolated network segment.

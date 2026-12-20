@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
+from .const import DOMAIN, PROTOCOL_HCC3
 from .coordinator import AmtronModbusCoordinator
 from .entity import AmtronEntity
 
@@ -41,7 +41,17 @@ class AmtronChargingSwitch(AmtronEntity, SwitchEntity):
         return (self.coordinator.data or {}).get("cp_status") == 3
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Start charging (set CP availability to available)."""
+        """Start charging."""
+        if self.coordinator.protocol_variant == PROTOCOL_HCC3:
+            reg = self.coordinator.registers.reg_charge_control
+            if reg:
+                # HCC3: 2 = continue after pause, 4 = start without UID.
+                value = 2 if (self.coordinator.data or {}).get("cp_status") == 4 else 4
+                success = await self.coordinator.async_write_register(reg, value)
+                if success:
+                    await self.coordinator.async_request_refresh()
+            return
+
         reg = self.coordinator.registers.reg_cp_availability
         if reg:
             success = await self.coordinator.async_write_register(reg, 1)
@@ -49,7 +59,16 @@ class AmtronChargingSwitch(AmtronEntity, SwitchEntity):
                 await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Stop charging (set CP availability to unavailable)."""
+        """Stop charging."""
+        if self.coordinator.protocol_variant == PROTOCOL_HCC3:
+            reg = self.coordinator.registers.reg_charge_control
+            if reg:
+                # HCC3: 1 = pause charging.
+                success = await self.coordinator.async_write_register(reg, 1)
+                if success:
+                    await self.coordinator.async_request_refresh()
+            return
+
         reg = self.coordinator.registers.reg_cp_availability
         if reg:
             success = await self.coordinator.async_write_register(reg, 0)
