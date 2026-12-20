@@ -1,0 +1,115 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Amtron Wallbox einrichten",
+        "description": "Gib die Verbindungsdaten deiner Amtron Wallbox ein. Modbus TCP muss auf der Wallbox aktiviert sein.",
+        "data": {
+          "host": "IP-Adresse oder Hostname",
+          "modbus_port": "Modbus TCP Port",
+          "modbus_slave_id": "Modbus Slave ID",
+          "scan_interval": "Abfrageintervall (Sekunden)"
+        },
+        "data_description": {
+          "host": "z.B. 192.168.1.100 oder wallbox.local",
+          "modbus_port": "Standard: 502",
+          "modbus_slave_id": "Standard: 1",
+          "scan_interval": "Wie oft die Sensordaten abgefragt werden (5-3600 Sekunden)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zur Wallbox fehlgeschlagen. Prüfe IP-Adresse, Port und ob Modbus TCP aktiviert ist.",
+      "invalid_host": "Ungültige IP-Adresse oder Hostname.",
+      "unknown": "Unerwarteter Fehler. Prüfe die Logs für Details."
+    },
+    "abort": {
+      "already_configured": "Diese Wallbox ist bereits konfiguriert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Amtron Wallbox Optionen",
+        "data": {
+          "scan_interval": "Abfrageintervall (Sekunden)"
+        },
+        "data_description": {
+          "scan_interval": "Wie oft die Sensordaten abgefragt werden (5-3600 Sekunden)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "voltage_l1": { "name": "Spannung L1" },
+      "voltage_l2": { "name": "Spannung L2" },
+      "voltage_l3": { "name": "Spannung L3" },
+      "current_l1": { "name": "Strom L1" },
+      "current_l2": { "name": "Strom L2" },
+      "current_l3": { "name": "Strom L3" },
+      "power_l1": { "name": "Leistung L1" },
+      "power_l2": { "name": "Leistung L2" },
+      "power_l3": { "name": "Leistung L3" },
+      "total_power": { "name": "Gesamtleistung" },
+      "energy_l1": { "name": "Energie L1" },
+      "energy_l2": { "name": "Energie L2" },
+      "energy_l3": { "name": "Energie L3" },
+      "total_energy": { "name": "Gesamtenergie" },
+      "session_energy": { "name": "Energie (Ladevorgang)" },
+      "session_duration": { "name": "Dauer (Ladevorgang)" },
+      "signaled_current": { "name": "Signalisierter Strom" },
+      "max_current_ev": { "name": "Max. Strom (Fahrzeug)" },
+      "safe_current": { "name": "Safe Current" },
+      "hems_current_limit": { "name": "HEMS Stromlimit" },
+      "cp_status": {
+        "name": "Ladestatus",
+        "state": {
+          "unknown": "Unbekannt",
+          "available": "Verfügbar",
+          "preparing": "Vorbereitung",
+          "charging": "Lädt",
+          "suspended_evse": "Pausiert (Wallbox)",
+          "suspended_ev": "Pausiert (Fahrzeug)",
+          "finishing": "Abschluss",
+          "reserved": "Reserviert",
+          "unavailable": "Nicht verfügbar",
+          "faulted": "Fehler"
+        }
+      },
+      "vehicle_state": {
+        "name": "Fahrzeugstatus",
+        "state": {
+          "a_not_connected": "A – Nicht verbunden",
+          "b_connected": "B – Verbunden",
+          "c_charging": "C – Lädt",
+          "d_charging_ventilation": "D – Lädt (Lüftung)",
+          "e_error": "E – Fehler"
+        }
+      }
+    },
+    "binary_sensor": {
+      "charging_active": { "name": "Ladevorgang aktiv" },
+      "vehicle_connected": { "name": "Fahrzeug verbunden" },
+      "error_active": { "name": "Fehler aktiv" },
+      "cp_available": { "name": "Ladepunkt verfügbar" }
+    },
+    "number": {
+      "hems_current_limit": { "name": "HEMS Stromlimit" },
+      "safe_current": { "name": "Safe Current" }
+    },
+    "select": {
+      "phase_switch_mode": {
+        "name": "Phasenumschaltung",
+        "state": {
+          "auto": "Automatisch",
+          "single_phase": "Einphasig",
+          "three_phase": "Dreiphasig"
+        }
+      }
+    },
+    "switch": {
+      "charging_switch": { "name": "Ladevorgang" }
+    }
+  }
+}
